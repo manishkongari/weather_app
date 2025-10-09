@@ -1,259 +1,213 @@
-# Weather Forecast App
+// app/javascript/components/App.jsx
 
-## Overview
-This is a Rails 7 + React Progressive Web App that fetches weather data from [WeatherAPI.com](https://www.weatherapi.com/), caches results in Redis for 30 minutes, and displays the current weather along with a forecast. It also provides an autocomplete feature for cities using the [OpenCage Geocoding API](https://opencagedata.com/). 
+import React, { useState, useEffect } from "react";
+import "./App.css";
+import Spinner from "./Spinner";       // Loading indicator
+import ErrorToast from "./ErrorToast"; // Error popup message
+import Header from "./Header";         // App header component
 
-It demonstrates:
-- Backend API orchestration
-- Caching strategies
-- Autocomplete service integration
-- Frontend integration using React
-- Clean architecture with service objects
+function App() {
+  // State variables
+  const [city, setCity] = useState("");            // Stores user input for city
+  const [weather, setWeather] = useState(null);    // Stores fetched weather data
+  const [loading, setLoading] = useState(false);   // Controls spinner display
+  const [error, setError] = useState(null);        // Stores error message if any
+  const [suggestions, setSuggestions] = useState([]); // Stores autocomplete suggestions
 
-## Requirements
-- Ruby 3.x
-- Rails 7.x
-- Node.js / Yarn
-- Redis
-- WeatherAPI key (obtain from [WeatherAPI.com](https://www.weatherapi.com/))
-- Geocoding API key (obtain from [OpenCage Geocoding API](https://opencagedata.com/))
+  /**
+   * Fetch weather data from backend API for the given city.
+   */
+  const handleFetch = async () => {
+    if (!city) return; // Skip if no city entered
 
-## Setup
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/weather-forecast-app.git
-   cd weather-forecast-app
-   ```
+    setLoading(true);   // Show spinner
+    setError(null);     // Clear previous errors
 
-2. Install Ruby dependencies:
-   ```bash
-   bundle install
-   ```
+    try {
+      // Call backend API
+      const res = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+      if (!res.ok) throw new Error("Failed to fetch weather");
 
-3. Install Node/Yarn dependencies:
-   ```bash
-   yarn install
-   ```
+      const data = await res.json();
+      setWeather(data); // Store fetched data
+    } catch (err) {
+      setError(err.message); // Store error message
+    } finally {
+      setLoading(false);     // Hide spinner
+    }
+  };
 
-4. Copy the example environment file and set credentials:
-   ```bash
-   cp .env.example .env
-   ```
-   Edit `.env` and set:
-   ```
-   WEATHER_API_KEY=your_api_key
-   GEOCODING_API_KEY=your_api_key
-   REDIS_URL=redis://localhost:6379/0
-   ```
+  /**
+   * Fetch autocomplete suggestions when the city input changes.
+   * Debounces requests to limit API calls.
+   */
+  useEffect(() => {
+    if (city.length < 2) {
+      setSuggestions([]); // Clear suggestions if input is too short
+      return;
+    }
 
-5. Start the application:
-   ```bash
-   bin/dev
-   ```
+    const fetchSuggestions = async () => {
+      try {
+        const res = await fetch(`/api/autocomplete?query=${encodeURIComponent(city)}`);
+        if (!res.ok) throw new Error("Failed to fetch suggestions");
 
-## Architecture
-
-### Architecture Diagram
-```
-[React Frontend]
-      |
-      v
-[WeatherController / Api::WeatherController / Api::LocationAutocompleteController]
-      |
-      v
-[WeatherService / GeocodingService] <---> [CacheService]
-      |
-      v
-[WeatherApiService] --> WeatherAPI.com
-[GeocodingService] --> OpenCage Geocoding API
-```
-
-### File Structure
-```
-app/
-  controllers/
-    weather_controller.rb
-    api/weather_controller.rb
-    api/location_autocomplete_controller.rb
-  services/
-    weather_service.rb
-    weather_api_service.rb
-    geocoding_service.rb
-    cache_service.rb
-  javascript/
-    application.jsx
-    components/
-      App.jsx
-      WeatherForm.jsx
-      WeatherDisplay.jsx
-      Spinner.jsx
-      ErrorToast.jsx
-      Header.jsx
-  views/
-    weather/show.html.erb
-spec/
-  controllers/
-  requests/
-  services/
-  views/
-```
-
-### Responsibilities
-| File/Component                     | Responsibility                                                                 |
-|------------------------------------|-------------------------------------------------------------------------------|
-| **Controllers**                    | Handle HTTP requests, coordinate with services, return JSON or render frontend |
-| `WeatherController`                | Serves the React frontend and `/weather` endpoint                             |
-| `Api::WeatherController`           | Handles `/api/weather` API endpoint                                           |
-| `Api::LocationAutocompleteController` | Handles `/api/autocomplete` endpoint for city suggestions                   |
-| **Services**                       | Manage core business logic                                                    |
-| `WeatherService`                   | Coordinates API calls and caching                                             |
-| `WeatherApiService`                | Fetches weather data from WeatherAPI.com                                      |
-| `GeocodingService`                 | Fetches city suggestions using OpenCage Geocoding API                         |
-| `CacheService`                     | Interfaces with Redis to store/retrieve cached data                           |
-| **JavaScript Components**          | Render the frontend and manage UI logic                                       |
-| **Views**                          | Embed React frontend                                                          |
-
-### Routing
-Defined in `config/routes.rb`:
-| Route               | Controller#Action                       |
-|---------------------|----------------------------------------|
-| `/weather`          | `WeatherController#show`               |
-| `/api/weather`      | `Api::WeatherController#index`         |
-| `/api/autocomplete` | `Api::LocationAutocompleteController#index` |
-
-## Services
-
-### GeocodingService
-- **Location**: `app/services/geocoding_service.rb`
-- **Responsibilities**:
-  - Connects to [OpenCage Geocoding API](https://opencagedata.com/) using HTTParty.
-  - Returns only city names for autocomplete queries.
-  - Limits suggestions for performance.
-
-### WeatherApiService
-- **Location**: `app/services/weather_api_service.rb`
-- **Responsibilities**:
-  - Connects to [WeatherAPI.com](https://www.weatherapi.com/) using HTTParty.
-  - Fetches forecast data for a given city.
-
-### WeatherService
-- **Location**: `app/services/weather_service.rb`
-- **Responsibilities**:
-  - Orchestrates calls to `WeatherApiService` and `CacheService`.
-  - Determines cache keys (ZIP → coordinates → city name).
-  - Retrieves and stores weather data in Redis.
-
-### CacheService
-- **Location**: `app/services/cache_service.rb`
-- **Responsibilities**:
-  - Interfaces with Redis.
-  - Stores data with a TTL of 30 minutes.
-  - Retrieves cached data.
-
-## Caching
-- **Cache Key Priority**:
-  1. ZIP code: `weather:zip:<zip>`
-  2. Coordinates: `weather:coords:<lat>:<lon>`
-  3. City name: `weather:city:<city_name>`
-- **TTL**: 1800 seconds (30 minutes)
-
-## Frontend
-Built with React, located in `app/javascript/components/`.
-
-### Components
-- **App.jsx**: Main UI container, integrates autocomplete and weather display.
-- **WeatherForm.jsx**: Input form for entering city names with autocomplete support.
-- **WeatherDisplay.jsx**: Displays current weather and forecast.
-- **Spinner.jsx**: Loading spinner.
-- **ErrorToast.jsx**: Displays error messages.
-- **Header.jsx**: Application header.
-
-### Autocomplete Feature
-- Calls `/api/autocomplete?query=<partial-city-name>` to fetch city suggestions.
-- Filters to return only cities.
-- Integrated in `App.jsx` to display suggestions dynamically as the user types.
-
-## API Endpoints
-
-### GET /api/autocomplete
-Fetches city suggestions for autocomplete.
-- **Example**:
-  ```bash
-  GET /api/autocomplete?query=Hyd
-  ```
-- **Response**:
-  ```json
-  {
-    "suggestions": [
-      "Hyderabad",
-      "Hydaburg",
-      "Hydetown"
-    ]
-  }
-  ```
-
-### GET /api/weather
-Fetches weather data for a specified city.
-- **Example**:
-  ```bash
-  GET /api/weather?city=Hyderabad
-  ```
-- **Response**:
-  ```json
-  {
-    "location": {
-      "name": "Hyderabad",
-      "region": "Telangana",
-      "country": "India",
-      "lat": 17.385,
-      "lon": 78.4867
-    },
-    "current": {
-      "temp_c": 30,
-      "condition": {
-        "text": "Sunny",
-        "icon": "//cdn.weatherapi.com/weather/64x64/day/113.png"
+        const data = await res.json();
+        setSuggestions(data.suggestions || []);
+      } catch (err) {
+        console.error(err);
       }
-    },
-    "forecast": {
-      "forecastday": []
-    },
-    "from_cache": false,
-    "ttl": 1800
-  }
-  ```
+    };
 
-### GET /weather
-Serves the React frontend and weather data for a specified city.
-- **Example**:
-  ```bash
-  GET /weather?city=Hyderabad
-  ```
-- **Response**: Renders the React frontend with weather data embedded.
+    // Debounce input (300ms)
+    const debounceTimeout = setTimeout(fetchSuggestions, 300);
 
-## Tests
-This project uses RSpec for testing.
+    return () => clearTimeout(debounceTimeout);
+  }, [city]); // Run when `city` changes
 
-Run all tests:
-```bash
-bundle exec rspec
-```
+  return (
+    <div style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>
+      {/* App Header */}
+      <Header />
 
-### Test Types
-- **Controller/Request specs**: `/spec/requests/`
-- **Service specs**: `/spec/services/`
-- **View specs**: `/spec/views/`
+      {/* Title */}
+      <h1 style={{ color: "#2c3e50" }}>Weather Forecast App</h1>
 
-### Mocking External APIs
-We use WebMock to prevent real HTTP requests during tests. Example:
-```ruby
-stub_request(:get, %r{api.weatherapi.com/}).
-  to_return(status: 200, body: File.read("spec/fixtures/weather.json"))
-```
+      {/* Error Notification */}
+      <ErrorToast message={error} onClose={() => setError(null)} />
 
-## Development Notes
-- All cached data is stored in Redis with a 30-minute TTL.
-- If cached data is available, the API returns it with a `from_cache: true` flag and the remaining TTL.
-- If no cache is found, the app fetches fresh data from [WeatherAPI.com](https://www.weatherapi.com/).
-- Autocomplete queries hit the `GeocodingService` and return only city names.
-- The React frontend uses the autocomplete API to display suggestions dynamically as the user types.
+      {/* City input and fetch button */}
+      <div style={{ marginBottom: "20px", position: "relative" }}>
+        <input
+          type="text"
+          placeholder="Enter city"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          style={{ padding: "8px", width: "200px" }}
+        />
+        <button
+          onClick={handleFetch}
+          style={{
+            padding: "8px 12px",
+            marginLeft: "10px",
+            backgroundColor: "#3498db",
+            color: "white",
+            border: "none",
+            cursor: "pointer",
+          }}
+        >
+          Get Weather
+        </button>
+
+        {/* Autocomplete dropdown */}
+        {suggestions.length > 0 && (
+          <ul
+            style={{
+              listStyle: "none",
+              padding: "5px",
+              margin: 0,
+              border: "1px solid #ccc",
+              position: "absolute",
+              backgroundColor: "white",
+              zIndex: 1000,
+              width: "200px",
+            }}
+          >
+            {suggestions.map((sugg, index) => (
+              <li
+                key={index}
+                onClick={() => {
+                  setCity(sugg);    // Set selected suggestion
+                  setSuggestions([]); // Clear suggestions
+                }}
+                style={{
+                  padding: "5px",
+                  cursor: "pointer",
+                  borderBottom: "1px solid #eee",
+                }}
+              >
+                {sugg}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Loading Spinner */}
+      {loading && <Spinner />}
+
+      {/* Error message */}
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      {/* Weather display */}
+      {weather && (
+        <div style={{ marginTop: "20px" }}>
+          {/* Location */}
+          <h2>
+            {weather.location.name}, {weather.location.country}
+          </h2>
+
+          {/* Cache information */}
+          <p>
+            <strong>From Cache:</strong> {weather.from_cache ? "Yes" : "No"}
+          </p>
+          {weather.ttl && (
+            <p>
+              <strong>Cache TTL:</strong> {weather.ttl} seconds
+            </p>
+          )}
+
+          {/* Current weather */}
+          <p>
+            <strong>Temperature:</strong> {weather.current.temp_c}°C
+          </p>
+          <p>
+            <strong>Condition:</strong> {weather.current.condition.text}
+          </p>
+          <img
+            src={weather.current.condition.icon}
+            alt="Weather icon"
+            style={{ marginBottom: "20px" }}
+          />
+
+          {/* Forecast */}
+          <h3>Forecast</h3>
+          <div
+            className="forecast-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+              gap: "15px",
+              marginTop: "20px",
+            }}
+          >
+            {weather.forecast.forecastday.map((day, index) => (
+              <div
+                className="forecast-card"
+                key={index}
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "10px",
+                  borderRadius: "8px",
+                  backgroundColor: "#f8f9fa",
+                }}
+              >
+                <p><strong>{day.date}</strong></p>
+                <p>Max: {day.day.maxtemp_c}°C</p>
+                <p>Min: {day.day.mintemp_c}°C</p>
+                <p>{day.day.condition.text}</p>
+                <img
+                  src={day.day.condition.icon}
+                  alt="Forecast icon"
+                  style={{ display: "block", margin: "auto" }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
