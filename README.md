@@ -153,9 +153,8 @@ Defined in `config/routes.rb`:
 ## Caching
 
 - **Cache Key Priority**:
-  1. ZIP code: `weather:zip:<zip>`
-  2. Coordinates: `weather:coords:<lat>:<lon>`
-  3. City name: `weather:city:<city_name>`
+  Coordinates: `weather:coords:<lat>:<lon>`
+
 - **TTL**: 1800 seconds (30 minutes)
 
 ## Frontend
