@@ -8,6 +8,7 @@ This is a Rails 7 + React Progressive Web App that fetches weather data from [We
 - Caching strategies
 - Frontend integration using React
 - Clean architecture with service objects
+  ![Screenshot](doc_assets/screenshot.png)
 
 ## Requirements
 
