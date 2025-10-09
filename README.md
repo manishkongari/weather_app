@@ -258,3 +258,4 @@ stub_request(:get, %r{api.weatherapi.com/}).
 - All cached data is stored in Redis with a 30-minute TTL.
 - If cached data is available, the API returns it with a `from_cache: true` flag and the remaining TTL.
 - If no cache is found, the app fetches fresh data from [WeatherAPI.com](https://www.weatherapi.com/).
+# weather_app
