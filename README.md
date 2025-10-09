@@ -88,8 +88,8 @@ app/
     application.jsx
     components/
       App.jsx
-      WeatherForm.jsx
-      WeatherDisplay.jsx
+      ErrorToast.jsx
+      Weather.jsx
       Spinner.jsx
       ErrorToast.jsx
       Header.jsx
@@ -164,8 +164,7 @@ Built with React, located in `app/javascript/components/`.
 ### Components
 
 - **App.jsx**: Main UI container.
-- **WeatherForm.jsx**: Input form for entering city names.
-- **WeatherDisplay.jsx**: Displays current weather and forecast.
+- **Weather.jsx**: Displays current weather and forecast.
 - **Spinner.jsx**: Loading spinner.
 - **ErrorToast.jsx**: Displays error messages.
 - **Header.jsx**: Application header.
@@ -258,4 +257,5 @@ stub_request(:get, %r{api.weatherapi.com/}).
 - All cached data is stored in Redis with a 30-minute TTL.
 - If cached data is available, the API returns it with a `from_cache: true` flag and the remaining TTL.
 - If no cache is found, the app fetches fresh data from [WeatherAPI.com](https://www.weatherapi.com/).
+
 # weather_app
