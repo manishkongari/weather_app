@@ -47,7 +47,7 @@ The app demonstrates:
 
    ```bash
    git clone https://github.com/manishkongari/weather_app.git
-   cd weather-forecast-app
+   cd weather_app
    ```
 
 2. **Install Ruby dependencies**:
