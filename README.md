@@ -46,7 +46,7 @@ The app demonstrates:
 1. **Clone the repository**:
 
    ```bash
-   git clone https://github.com/manishkongari/weather-forecast-app.git
+   git clone https://github.com/manishkongari/weather_app.git
    cd weather-forecast-app
    ```
 
